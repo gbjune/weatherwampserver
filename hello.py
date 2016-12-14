@@ -1,37 +1,11 @@
-###############################################################################
-#
-# Copyright (c) Crossbar.io Technologies GmbH and/or collaborators. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions are met:
-#
-# 1. Redistributions of source code must retain the above copyright notice,
-# this list of conditions and the following disclaimer.
-#
-# 2. Redistributions in binary form must reproduce the above copyright notice,
-# this list of conditions and the following disclaimer in the documentation
-# and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
-# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
-#
-###############################################################################
-
 from twisted.internet.defer import inlineCallbacks
 from twisted.logger import Logger
 
 from autobahn.twisted.util import sleep
 from autobahn.twisted.wamp import ApplicationSession
 from autobahn.wamp.exception import ApplicationError
+from autobahn.wamp import auth
+from uptime import uptime
 
 
 class AppSession(ApplicationSession):
@@ -39,31 +13,52 @@ class AppSession(ApplicationSession):
     log = Logger()
 
     clientIds = []
+
+    def onConnect(self):
+        self.log.info("onConnect")
+        self.join(u"realm1", [u"wampcra"], u"geir")
+    
+    def onChallenge(self, challenge):
+        self.log.info("Challenge accepted")
+        if challenge.method == u"wampcra":
+            signature = auth.compute_wcs(u"secret".encode("utf8"),
+                                         challenge.extra['challenge'].encode("utf8"))
+            return signature.decode('ascii')
     
     @inlineCallbacks
     def onJoin(self, details):
 
         def register(deviceId):
             self.log.info("register called with {deviceid}", deviceid=deviceId)
-            self.clientIds.append(deviceId)
+            if not (deviceId in self.clientIds):
+                self.clientIds.append(deviceId)
 
+        def heartbeat(deviceId):
+            self.log.info("heartbeat called for {deviceId}", deviceId=deviceId)
+            
             
         yield self.register(register, 'com.geirbjune.weather.register')
+        yield self.register(heartbeat, 'com.geirbjune.weather.heartbeat')
         self.log.info("procedure register registered")
 
         while True:
+            starttime = uptime()
             if (len(self.clientIds) > 0):
                 for device in self.clientIds:
                     try:
-                        res = yield self.call(u'com.geirbjune.utils.{}.uptime'.format(device))
-                        self.log.info("Uptime is: {res}", res=res)
-                        res = yield self.call(u'com.geirbjune.utils.{}.ip'.format(device))
-                        self.log.info("IP is: {res}", res=res)
+                        prefix = u"com.geirbjune.utils.{}".format(device)
+                        upt = yield self.call(u"{}.uptime".format(prefix))
+                        ip = yield self.call(u"{}.ip".format(prefix))
+                        rev = yield self.call(u"{}.revision".format(prefix))
+                        self.log.info("IP is: {}, uptime={}, revision={}".format(ip, upt, rev))
                         
                     except Exception as e:
                         self.log.info("Exception: {e}", e=e)
                         self.clientIds.remove(device)
             else:
                 self.log.info("No clients registered")
-            self.log.info("Sleeping")
-            yield sleep(5)
+            endtime = uptime()
+            sleeptime = 30 - (endtime - starttime)
+            self.log.info("Sleeping {}".format(int(sleeptime * 100) / 100))
+            if (sleeptime > 0):
+                yield sleep(sleeptime)
