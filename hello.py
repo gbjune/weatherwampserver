@@ -46,7 +46,7 @@ class AppSession(ApplicationSession):
                 for sensor in sensors:
                     try:
                         value = yield self.call(u"com.geirbjune.weather.{}.getsensor".format(device), sensor["Type"], sensor["ID"])
-                        self.log.info("Temperature reading: {} {}".format(value["Value"], value["ID"]))
+                        self.log.info("{} Temperature reading: {} {}".format(sensor["Type"], value["Value"], value["ID"]))
                     except:
                         traceback.print_exc()
 
