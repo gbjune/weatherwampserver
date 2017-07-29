@@ -1,7 +1,7 @@
 from twisted.internet.defer import inlineCallbacks
 from twisted.logger import Logger
 
-from autobahn.twisted.util import sleep
+from autobahn.twisted import util
 from autobahn.twisted.wamp import ApplicationSession
 from autobahn.wamp.exception import ApplicationError
 from autobahn.wamp import auth
@@ -80,6 +80,6 @@ class AppSession(ApplicationSession):
                 
             endtime = uptime()
             sleeptime = 30 - (endtime - starttime)
-            self.log.info("Sleeping {}".format(int(sleeptime * 100) / 100))
+            self.log.info("Sleeping {}s".format(int(sleeptime * 100) / 100))
             if (sleeptime > 0):
-                yield sleep(sleeptime)
+                yield util.sleep(sleeptime)
