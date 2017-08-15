@@ -1,3 +1,4 @@
+
 from twisted.internet.defer import inlineCallbacks
 from twisted.logger import Logger
 
@@ -7,6 +8,7 @@ from autobahn.wamp.exception import ApplicationError
 from autobahn.wamp import auth
 from uptime import uptime
 import traceback
+import mydatabase
 
 class AppSession(ApplicationSession):
 
@@ -27,7 +29,7 @@ class AppSession(ApplicationSession):
 
     @inlineCallbacks
     def onJoin(self, details):
-
+        self.dbConnection = mydatabase.createDatabaseConnection()
         def register(deviceId):
             self.log.info("register called with {deviceid}", deviceid=deviceId)
             if not (deviceId in self.clientIds):
@@ -36,9 +38,18 @@ class AppSession(ApplicationSession):
         def heartbeat(deviceId):
             self.log.info("heartbeat called for {deviceId}", deviceId=deviceId)
 
+        def logUptime(deviceId, uptime, version, ip):
+            self.log.info("uptime called for {deviceId}, {uptime}, {version}, {ip}",
+                          deviceId=deviceId, uptime=uptime, version=version, ip=ip)
+            mydatabase.addUptime(self.dbConnection,
+                                 uptime,
+                                 deviceId,
+                                 version,
+                                 ip)
 
         yield self.register(register, u'com.geirbjune.weather.register')
         yield self.register(heartbeat, u'com.geirbjune.weather.heartbeat')
-        self.log.info("procedure register registered")
+        yield self.register(logUptime, u'com.geirbjune.weather.logUptime')
+        self.log.info("registered functions")
 
         
