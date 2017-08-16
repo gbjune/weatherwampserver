@@ -1,4 +1,4 @@
-.crossbar/*
+.crossbar/*.pem
 __pycache__
 database.ini
 
