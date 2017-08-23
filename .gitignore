@@ -1,4 +1,8 @@
 .crossbar/*.pem
 __pycache__
 database.ini
+.crossbar/config.json
+.crossbar/key.priv
+.crossbar/key.pub
+.crossbar/node.pid
 
