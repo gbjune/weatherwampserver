@@ -9,6 +9,8 @@ from autobahn.wamp import auth
 from uptime import uptime
 import traceback
 import mydatabase
+import calendar
+import time
 
 class AppSession(ApplicationSession):
 
@@ -47,9 +49,25 @@ class AppSession(ApplicationSession):
                                  version,
                                  ip)
 
+        def logTemperature(sensorid, temperature, timeOffset):
+            self.log.info("Log Temperature sensor {} temperature {} offset {}".format(sensorid, temperature, timeOffset))
+            measureTime = (calendar.timegm(time.gmtime()) - timeOffset)
+            mydatabase.addMeasurement(self.dbConnection,
+                                      sensorid,
+                                      float(temperature),
+                                      measureTime,
+                                      measureTime + timeOffset)
+            mydatabase.addLatestWeather(self.dbConnection,
+                                        sensorid,
+                                        float(temperature),
+                                        measureTime,
+                                        measureTime + timeOffset)
+
         yield self.register(register, u'com.geirbjune.weather.register')
         yield self.register(heartbeat, u'com.geirbjune.weather.heartbeat')
         yield self.register(logUptime, u'com.geirbjune.weather.logUptime')
+        yield self.register(logTemperature, u'com.geirbjune.weather.logTemperature')
+
         self.log.info("registered functions")
 
         
