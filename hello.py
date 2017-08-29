@@ -1,4 +1,3 @@
-
 from twisted.internet.defer import inlineCallbacks
 from twisted.logger import Logger
 
@@ -49,6 +48,16 @@ class AppSession(ApplicationSession):
                                  version,
                                  ip)
 
+        def logPressure(sensorid, pressure, timeOffset):
+            self.log.info("Log pressure sensor {} pressure {} offset {}".format(
+                sensorid, pressure, timeOffset))
+            measureTime = (calendar.timegm(time.gmtime()) - timeOffset)
+            mydatabase.addPressureMeasurement(self.dbConnection,
+                                              sensorid,
+                                              pressure,
+                                              measureTime)
+
+
         def logTemperature(sensorid, temperature, timeOffset):
             self.log.info("Log Temperature sensor {} temperature {} offset {}".format(sensorid, temperature, timeOffset))
             measureTime = (calendar.timegm(time.gmtime()) - timeOffset)
@@ -67,6 +76,7 @@ class AppSession(ApplicationSession):
         yield self.register(heartbeat, u'com.geirbjune.weather.heartbeat')
         yield self.register(logUptime, u'com.geirbjune.weather.logUptime')
         yield self.register(logTemperature, u'com.geirbjune.weather.logTemperature')
+        yield self.register(logPressure, u'com.geirbjune.weather.logPressure')
 
         self.log.info("registered functions")
 
